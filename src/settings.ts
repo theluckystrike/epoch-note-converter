@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { ISO_FORMAT, validFormat, validZone } from './converter';
 import { isPro, PRO_UI } from './pro';
 import type EpochNoteConverterPlugin from './main';
@@ -29,7 +29,7 @@ export class EpochNoteConverterSettingTab extends PluginSettingTab {
 
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
-			...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'epoch-note-converter', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
 			{ name: PRO_UI.zoneHeading, desc: 'Comma-separated IANA names, up to six. Unsupported names are removed when saved.', control: { disabled: () => !isPro(), type: 'text', key: 'zones', defaultValue: DEFAULT_SETTINGS.zones } },
 			{ name: 'Saved output format (Pro)', desc: 'Use {date}, {time} and {offset} once each. Example: {date} {time} {offset}. Invalid formats return to ISO.', control: { disabled: () => !isPro(), type: 'text', key: 'format', defaultValue: ISO_FORMAT } },
 		];
