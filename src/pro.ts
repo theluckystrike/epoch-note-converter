@@ -22,7 +22,7 @@ export const PRO_UI = {
 	standardFormat: 'ISO with explicit offset',
 	columnNotice: 'Column conversion needs Pro.',
 	proSummary: 'Pro adds selected column conversion, saved time zone comparisons, and a saved output format.',
-	priceText: 'Sponsor $5 a month, or $15 once. When you have paid $15 in total, Pro stays on.',
+	priceText: 'Sponsor $29 once or $9 a month. When you have paid $29 in total, Pro stays on.',
 };
 
 type Listener = () => void;
