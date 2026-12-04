@@ -30,7 +30,7 @@ export class EpochNoteConverterSettingTab extends PluginSettingTab {
 
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
-			{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'epoch-note-converter', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'epoch-note-converter', surface: 'settings', detail: PRO_UI.proSummary, proFeatures: ['Convert an entire selected column of Unix timestamps at once', 'Compare timestamps across up to six saved IANA time zones', 'Save a custom {date}, {time}, and {offset} output format'] }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
 			{ name: PRO_UI.zoneHeading, desc: 'Comma-separated IANA names, up to six. Unsupported names are removed when saved.', control: { disabled: () => !isPro(), type: 'text', key: 'zones', defaultValue: DEFAULT_SETTINGS.zones } },
 			{ name: 'Saved output format (Pro)', desc: 'Use {date}, {time} and {offset} once each. Example: {date} {time} {offset}. Invalid formats return to ISO.', control: { disabled: () => !isPro(), type: 'text', key: 'format', defaultValue: ISO_FORMAT } },
 		];
