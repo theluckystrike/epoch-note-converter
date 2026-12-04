@@ -17,13 +17,14 @@ function formatter(zone: string): Intl.DateTimeFormat {
 }
 
 export function validFormat(format: string): boolean {
-	return format.length <= 120 && !/[\r\n]/.test(format) && ['date', 'time', 'offset'].every((token) => format.split(`{${token}}`).length === 2) && !/[{}]/.test(format.replace(/\{(?:date|time|offset)\}/g, ''));
+	return typeof format === 'string' && format.length <= 120 && !/[\r\n]/.test(format) && ['date', 'time', 'offset'].every((token) => format.split(`{${token}}`).length === 2) && !/[{}]/.test(format.replace(/\{(?:date|time|offset)\}/g, ''));
 }
 
 export function validZone(zone: string): boolean {
+	if (typeof zone !== 'string' || zone.trim().length === 0) return false;
 	try {
 		new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
-		return zone.length > 0;
+		return true;
 	} catch {
 		return false;
 	}
@@ -35,14 +36,19 @@ function yearText(year: number): string {
 
 /** Check the integer before multiplication. No note data leaves the device. */
 export function convert(input: string, unit: Unit, zone = 'utc', format = ISO_FORMAT): Result {
-	const text = input.trim();
-	if (!/^[+-]?\d+$/.test(text) || /[\r\n]/.test(input)) return { ok: false, error: 'Select one signed integer. Fractions, exponents and text are not supported.' };
+	if (typeof input !== 'string') return { ok: false, error: 'Select one signed integer. Fractions, exponents and text are not supported.' };
+	const clean = input.replace(/^\uFEFF/, '');
+	const text = clean.trim();
+	if (!/^[+-]?\d+$/.test(text) || /[\r\n]/.test(clean)) return { ok: false, error: 'Select one signed integer. Fractions, exponents and text are not supported.' };
+	if (unit !== 'seconds' && unit !== 'milliseconds') return { ok: false, error: 'Unit must be seconds or milliseconds.' };
 	if (text.length > 32) return { ok: false, error: 'Timestamp is outside the supported date range.' };
 	const integer = BigInt(text);
 	const factor = unit === 'seconds' ? BigInt(1000) : BigInt(1);
 	if (integer > LIMIT / factor || integer < -LIMIT / factor) return { ok: false, error: 'Timestamp is outside the supported date range.' };
 	const d = new Date(Number(integer * factor));
+	if (Number.isNaN(d.getTime())) return { ok: false, error: 'Timestamp is outside the supported date range.' };
 	if (!validFormat(format)) return { ok: false, error: 'Use each of {date}, {time} and {offset} once.' };
+	if (typeof zone !== 'string' || zone.trim().length === 0) return { ok: false, error: 'Time zone is not supported on this device.' };
 	let date: string;
 	let time: string;
 	let offset: string;
@@ -79,11 +85,12 @@ export function convert(input: string, unit: Unit, zone = 'utc', format = ISO_FO
 }
 
 export function column(input: string, unit: Unit, zone = 'utc', format = ISO_FORMAT): Result {
-	const lines = input.split('\n');
+	if (typeof input !== 'string') return { ok: false, error: 'Row 1: Select one signed integer. Fractions, exponents and text are not supported.' };
+	const lines = input.replace(/^\uFEFF/, '').split(/\r?\n/);
 	if (lines.length > 500) return { ok: false, error: 'Select 500 rows or fewer.' };
 	const output: string[] = [];
 	for (let i = 0; i < lines.length; i++) {
-		const result = convert(lines[i]!.replace(/\r$/, ''), unit, zone, format);
+		const result = convert(lines[i]!, unit, zone, format);
 		if (!result.ok) return { ok: false, error: `Row ${i + 1}: ${result.error}` };
 		output.push(result.value);
 	}
@@ -92,9 +99,12 @@ export function column(input: string, unit: Unit, zone = 'utc', format = ISO_FOR
 
 /** Spaces around each selected value stay in place, so an edit does not join words. */
 export function editText(source: string, output: string, mode: 'insert' | 'replace'): string {
-	const rows = output.split('\n');
+	if (typeof source !== 'string' || typeof output !== 'string') return '';
+	const rows = output.split(/\r?\n/);
 	return source.split('\n').map((line, i) => {
+		const row = rows[i];
+		if (row === undefined) return line;
 		const [, lead = '', value = '', trail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(line) ?? [];
-		return `${lead}${mode === 'replace' ? rows[i] : `${value} → ${rows[i]}`}${trail}`;
+		return `${lead}${mode === 'replace' ? row : `${value} → ${row}`}${trail}`;
 	}).join('\n');
 }

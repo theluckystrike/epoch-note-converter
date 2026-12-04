@@ -12,12 +12,15 @@ export default class EpochNoteConverterPlugin extends Plugin {
 	settings: EpochNoteConverterSettings = { ...DEFAULT_SETTINGS };
 	pro: SponsorsManager | null = null;
 	private settingTab: EpochNoteConverterSettingTab | null = null;
+	private unloaded = false;
 	readonly previews = new Set<ConverterModal>();
 
 	async onload(): Promise<void> {
+		this.unloaded = false;
 		// First: "What's new" reads its state before the settings load (packages/hello). It does not wait.
 		setupHello(this, WHATS_NEW);
 		await this.loadSettings();
+		if (this.unloaded) return;
 		const pro = createGitHubSponsors(this.app, this.manifest.id, SPONSORS, this);
 		pro.init();
 		this.pro = pro;
@@ -28,6 +31,7 @@ export default class EpochNoteConverterPlugin extends Plugin {
 		this.addCommand({ id: 'convert-selection', name: 'Convert selected timestamp', editorCallback: (editor: Editor) => this.openConverter(editor) });
 		this.addCommand({ id: 'convert-column', name: PRO_UI.columnCommand, editorCallback: (editor: Editor) => this.openConverter(editor, true) });
 		this.app.workspace.onLayoutReady(() => {
+			if (this.unloaded) return;
 			void pro.refresh();
 			this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
 		});
@@ -48,7 +52,11 @@ export default class EpochNoteConverterPlugin extends Plugin {
 	}
 
 	onunload(): void {
-		for (const preview of this.previews) preview.close();
+		this.unloaded = true;
+		for (const preview of [...this.previews]) preview.close();
+		this.previews.clear();
+		this.settingTab = null;
+		this.pro = null;
 		resetPro();
 	}
 

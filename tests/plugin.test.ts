@@ -4,8 +4,8 @@ import type { Editor } from 'obsidian';
 import EpochNoteConverterPlugin from '../src/main';
 import { DEFAULT_SETTINGS, EpochNoteConverterSettingTab, normalizeSettings } from '../src/settings';
 import { SPONSORS, bindPro, isPro, onProChange, resetPro } from '../src/pro';
-import { applyEdit, snapshot } from '../src/edit';
-import { column, convert, validFormat } from '../src/converter';
+import { applyEdit, sameSnapshot, snapshot } from '../src/edit';
+import { column, convert, editText, validFormat, validZone } from '../src/converter';
 import manifest from '../manifest.json';
 
 afterEach(() => resetPro());
@@ -132,5 +132,62 @@ describe('local clock and format safety', () => {
 		expect(column('0\nabc\n1000', 'seconds')).toMatchObject({ ok: false });
 		expect(column(Array(501).fill('0').join('\n'), 'seconds')).toMatchObject({ ok: false });
 		expect(column(Array(500).fill('0').join('\n'), 'seconds').ok).toBe(true);
+	});
+});
+
+describe('defensive edge cases', () => {
+	it('handles null, non-string, and invalid unit/zone inputs without throwing', () => {
+		expect(validFormat(null as never)).toBe(false);
+		expect(validZone(null as never)).toBe(false);
+		expect(validZone('   ')).toBe(false);
+		expect(convert(null as never, 'seconds')).toMatchObject({ ok: false });
+		expect(convert('0', 'minutes' as never)).toMatchObject({ ok: false });
+		expect(convert('0', 'seconds', '' as never)).toMatchObject({ ok: false });
+		expect(column(undefined as never, 'seconds')).toMatchObject({ ok: false });
+		expect(editText(null as never, 'out', 'replace')).toBe('');
+		expect(editText('0', null as never, 'replace')).toBe('');
+	});
+
+	it('strips UTF-8 BOM and handles CRLF line endings in convert, column, editText, and settings', () => {
+		expect(convert('\uFEFF1000', 'seconds', 'utc')).toEqual({ ok: true, value: '1970-01-01T00:16:40.000Z' });
+		expect(column('\uFEFF0\r\n1000', 'seconds', 'utc')).toEqual({
+			ok: true,
+			value: '1970-01-01T00:00:00.000Z\n1970-01-01T00:16:40.000Z',
+		});
+		expect(editText('0\r\n1000', '1970-01-01T00:00:00.000Z\r\n1970-01-01T00:16:40.000Z', 'replace')).toBe(
+			'1970-01-01T00:00:00.000Z\r\n1970-01-01T00:16:40.000Z',
+		);
+		expect(editText('0\n1000', '1970-01-01T00:00:00.000Z', 'replace')).toBe('1970-01-01T00:00:00.000Z\n1000');
+		expect(normalizeSettings([] as never)).toEqual(DEFAULT_SETTINGS);
+		expect(normalizeSettings({ zones: '\uFEFFUTC, Asia/Bangkok' })).toEqual({
+			zones: 'UTC, Asia/Bangkok',
+			format: '{date}T{time}{offset}',
+		});
+	});
+
+	it('guards sameSnapshot and applyEdit against null snapshots and non-string output', () => {
+		const editor = editorStub();
+		const saved = snapshot(editor as unknown as Editor);
+		expect(sameSnapshot(null as never, saved)).toBe(false);
+		expect(sameSnapshot(saved, null as never)).toBe(false);
+		expect(applyEdit(editor as unknown as Editor, null as never, 'x', 'replace')).toBe(false);
+		expect(applyEdit(editor as unknown as Editor, saved, null as never, 'replace')).toBe(false);
+		expect(editor.transaction).not.toHaveBeenCalled();
+	});
+
+	it('tears down previews and pro state completely on onunload and is idempotent', () => {
+		const app = App.createConfigured__({ files: {} });
+		const plugin = new EpochNoteConverterPlugin(app as never, manifest as never);
+		const manager = fakeManager(true);
+		plugin.pro = manager as never;
+		bindPro(manager as never);
+		const close = vi.fn();
+		plugin.previews.add({ close } as never);
+		plugin.onunload();
+		expect(close).toHaveBeenCalledOnce();
+		expect(plugin.previews.size).toBe(0);
+		expect(plugin.pro).toBeNull();
+		expect(isPro()).toBe(false);
+		expect(() => plugin.onunload()).not.toThrow();
 	});
 });

@@ -42,7 +42,7 @@ export class ConverterModal extends Modal {
 		}
 		if (isPro() && this.owner.settings.zones) {
 			new Setting(el).setName(PRO_UI.zoneHeading).setHeading();
-			for (const zone of this.owner.settings.zones.split(', ')) {
+			for (const zone of this.owner.settings.zones.split(',').map((z) => z.trim()).filter(Boolean)) {
 				for (const unit of ['seconds', 'milliseconds'] as const) this.addChoice(el, unit, zone, `${zone} · ${unit}`);
 			}
 		}
@@ -59,7 +59,7 @@ export class ConverterModal extends Modal {
 		const row = new Setting(el).setClass('epoch-result').setName(label);
 		row.settingEl.setAttr('data-unit', unit);
 		row.settingEl.setAttr('data-zone', zone);
-		row.setDesc(result.ok ? result.value.split('\n').slice(0, 3).join('\n') + (this.batch && this.saved.text.split('\n').length > 3 ? '\n…' : '') : result.error);
+		row.setDesc(result.ok ? result.value.split('\n').slice(0, 3).join('\n') + (this.batch && this.saved.text.split(/\r?\n/).length > 3 ? '\n…' : '') : result.error);
 		if (!result.ok) row.settingEl.addClass('epoch-error');
 		row.addButton((b) => b.setButtonText(this.choice?.unit === unit && this.choice.zone === zone ? 'Chosen' : 'Choose').setDisabled(!result.ok).onClick(() => { this.choice = { unit, zone }; this.render(); }));
 	}

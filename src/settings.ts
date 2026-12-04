@@ -12,9 +12,10 @@ export interface EpochNoteConverterSettings {
 export const DEFAULT_SETTINGS: EpochNoteConverterSettings = { zones: 'UTC, Asia/Bangkok, America/New_York', format: ISO_FORMAT };
 
 export function normalizeSettings(saved: Partial<EpochNoteConverterSettings> | null | undefined): EpochNoteConverterSettings {
+	const raw = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
 	return {
-		zones: typeof saved?.zones === 'string' ? saved.zones.split(',').map((s) => s.trim()).filter(validZone).filter((s, i, list) => list.indexOf(s) === i).slice(0, 6).join(', ') : DEFAULT_SETTINGS.zones,
-		format: typeof saved?.format === 'string' && validFormat(saved.format) ? saved.format : ISO_FORMAT,
+		zones: typeof raw?.zones === 'string' ? raw.zones.replace(/^\uFEFF/, '').split(',').map((s) => s.trim()).filter(validZone).filter((s, i, list) => list.indexOf(s) === i).slice(0, 6).join(', ') : DEFAULT_SETTINGS.zones,
+		format: typeof raw?.format === 'string' && validFormat(raw.format) ? raw.format : ISO_FORMAT,
 	};
 }
 
